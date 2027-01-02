@@ -45,6 +45,7 @@ import { fetchCode, GitHubError } from '../github';
 import { highlight, TAB, type Token } from '../highlight';
 import type { Project } from '../projects';
 import { extend, selectAt, selectedText, type Selection } from '../selection';
+import { Presence } from '../motion';
 import { colors } from '../theme';
 import { useBack } from './useBack';
 
@@ -410,11 +411,13 @@ export function CodeScreen({
           {lines && !reviewing && !selection && <AiButton onPress={onAi} />}
         </>
       )}
-      {ai.limited && (
-        <Sheet onClose={ai.closeLimit}>
-          <AiLimit onAddKey={ai.addKey} onClose={ai.closeLimit} />
-        </Sheet>
-      )}
+      <Presence>
+        {ai.limited && (
+          <Sheet onClose={ai.closeLimit}>
+            <AiLimit onAddKey={ai.addKey} onClose={ai.closeLimit} />
+          </Sheet>
+        )}
+      </Presence>
     </View>
   );
 }

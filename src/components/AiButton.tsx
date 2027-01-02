@@ -1,22 +1,26 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Platform, Pressable, StyleSheet } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { usePress } from '../motion';
 import { colors, gutter } from '../theme';
 import { AiIcon } from './Icons';
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 export const AI_BUTTON = 52;
 
 // 화면 오른쪽 아래에 떠 있는 버튼
 export function AiButton({ onPress }: { onPress: () => void }) {
   const insets = useSafeAreaInsets();
+  const { press, pressed } = usePress();
   // 안드로이드의 아래쪽 버튼 줄에 붙지 않게 띄운다
   const bottom = Math.max(insets.bottom + (Platform.OS === 'android' ? 16 : 0), 24);
 
   return (
-    <Pressable
+    <AnimatedPressable
+      {...press}
       accessibilityRole="button"
       accessibilityLabel="AI"
-      style={[styles.place, { bottom }]}
+      style={[styles.place, { bottom }, pressed]}
       onPress={onPress}
     >
       <LinearGradient
@@ -27,7 +31,7 @@ export function AiButton({ onPress }: { onPress: () => void }) {
       >
         <AiIcon color="#FFFFFF" />
       </LinearGradient>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

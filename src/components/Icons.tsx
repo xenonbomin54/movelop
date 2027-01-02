@@ -49,11 +49,11 @@ export function BackIcon() {
   );
 }
 
-export function TreeChevronIcon({ open }: { open: boolean }) {
+export function TreeChevronIcon() {
   return (
     <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
       <Path
-        d={open ? 'M4.5 7.5L10 13l5.5-5.5' : 'M7.5 4.5L13 10l-5.5 5.5'}
+        d="M7.5 4.5L13 10l-5.5 5.5"
         stroke={colors.sub}
         strokeWidth={2}
         strokeLinecap="round"

@@ -1,11 +1,23 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Modal,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMotion } from '../motion';
 import { colors, gutter } from '../theme';
 import { Text } from './Text';
 
 export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const { value, leaving } = useMotion();
+  const [height, setHeight] = useState(window.height);
+  const translateY = value.interpolate({ inputRange: [0, 1], outputRange: [height, 0] });
 
   return (
     <Modal
@@ -14,15 +26,22 @@ export function Sheet({ onClose, children }: { onClose: () => void; children: Re
       navigationBarTranslucent
       onRequestClose={onClose}
     >
+      <Animated.View style={[styles.dim, { opacity: value }]} />
       <KeyboardAvoidingView
         behavior="padding"
         keyboardVerticalOffset={-(insets.bottom + 16)}
-        style={styles.dim}
+        style={styles.fill}
+        pointerEvents={leaving ? 'none' : 'auto'}
       >
         <Pressable
           style={[styles.outside, { minHeight: insets.top + 16 }]}
           accessibilityLabel="닫기" onPress={onClose} />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 32 }]}>{children}</View>
+        <Animated.View
+          style={[styles.sheet, { paddingBottom: insets.bottom + 32, transform: [{ translateY }] }]}
+          onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+        >
+          {children}
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -37,7 +56,8 @@ export const SheetLabel = ({ children }: { children: ReactNode }) => (
 );
 
 const styles = StyleSheet.create({
-  dim: { flex: 1, backgroundColor: 'rgba(8, 14, 45, 0.4)' },
+  fill: { flex: 1 },
+  dim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8, 14, 45, 0.4)' },
   outside: { flex: 1 },
   sheet: {
     flexShrink: 1,

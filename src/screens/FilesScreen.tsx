@@ -27,6 +27,7 @@ import {
 } from '../files';
 import { fetchFiles, type FileList, GitHubError } from '../github';
 import type { Project } from '../projects';
+import { Presence, smoothNext } from '../motion';
 import { colors, gutter, inputFont } from '../theme';
 import { useBack } from './useBack';
 
@@ -108,6 +109,7 @@ export function FilesScreen({
         return;
       }
       recent.current = open.has(file.path) ? folderName(file.path) : file.path;
+      smoothNext();
       setOpen((current) => {
         const next = new Set(current);
         if (!next.delete(file.path)) next.add(file.path);
@@ -213,18 +215,20 @@ export function FilesScreen({
         )}
       />
       {!!list?.commit && <AiButton onPress={onAi} />}
-      {creating && (
-        <NameSheet
-          title="새 파일"
-          label="파일 이름"
-          placeholder="app.ts"
-          submitLabel="만들기"
-          initialName={recent.current && `${recent.current}/`}
-          maxLength={500}
-          onSubmit={create}
-          onClose={() => setCreating(false)}
-        />
-      )}
+      <Presence>
+        {creating && (
+          <NameSheet
+            title="새 파일"
+            label="파일 이름"
+            placeholder="app.ts"
+            submitLabel="만들기"
+            initialName={recent.current && `${recent.current}/`}
+            maxLength={500}
+            onSubmit={create}
+            onClose={() => setCreating(false)}
+          />
+        )}
+      </Presence>
     </View>
   );
 }

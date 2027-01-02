@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { MAX_REQUEST } from '../ai/prompt';
+import { FadeIn } from '../motion';
 import { colors, gutter, inputFont } from '../theme';
 import { Button, SecondaryButton } from './Button';
 import { AiIcon, CheckIcon, CloseIcon, SendIcon, StopIcon } from './Icons';
@@ -123,15 +124,15 @@ export function RequestBox({ initial, waiting, focused = true, onChange, onSend,
 }
 
 export const AiRequest = (props: RequestProps) => (
-  <View style={styles.request}>
+  <FadeIn style={styles.request}>
     <RequestBox {...props} />
-  </View>
+  </FadeIn>
 );
 
 type ResultProps = { summary: string; onCancel: () => void; onApply: () => void };
 
 export const AiResult = ({ summary, onCancel, onApply }: ResultProps) => (
-  <View style={styles.result}>
+  <FadeIn style={styles.result}>
     <ScrollView style={styles.summaryBox} contentContainerStyle={styles.summaryContent}>
       <Text style={styles.summary}>{summary}</Text>
     </ScrollView>
@@ -153,7 +154,7 @@ export const AiResult = ({ summary, onCancel, onApply }: ResultProps) => (
         <CheckIcon color="#FFFFFF" />
       </LinearGradient>
     </Pressable>
-  </View>
+  </FadeIn>
 );
 
 export function AiLimit({ onAddKey, onClose }: { onAddKey: () => void; onClose: () => void }) {

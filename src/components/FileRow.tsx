@@ -1,6 +1,7 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import type { FileNode } from '../files';
+import { useTurn } from '../motion';
 import { colors, gutter } from '../theme';
 import { FileIcon } from './FileIcon';
 import { FolderIcon, TreeChevronIcon } from './Icons';
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export const FileRow = memo(function FileRow({ file, open, mark, onPress }: Props) {
+  const turn = useTurn(open);
   return (
     <Pressable
       accessibilityRole="button"
@@ -27,10 +29,13 @@ export const FileRow = memo(function FileRow({ file, open, mark, onPress }: Prop
       {Array.from({ length: file.depth }, (_, level) => (
         <View key={level} style={[styles.guide, { left: gutter + 8 + level * INDENT }]} />
       ))}
+      <View style={[styles.divider, { left: gutter + file.depth * INDENT }]} />
       {mark && !file.folder && (
         <View style={[styles.changedRow, { left: gutter + file.depth * INDENT + 16 }]} />
       )}
-      <View style={styles.chevron}>{file.folder && <TreeChevronIcon open={open} />}</View>
+      <Animated.View style={[styles.chevron, turn]}>
+        {file.folder && <TreeChevronIcon />}
+      </Animated.View>
       <View style={styles.icon}>{file.folder ? <FolderIcon /> : <FileIcon name={file.name} />}</View>
       <Text
         style={[styles.name, file.folder && styles.folder, mark && !file.folder && styles.changed]}
@@ -53,6 +58,13 @@ export const FileRow = memo(function FileRow({ file, open, mark, onPress }: Prop
 const styles = StyleSheet.create({
   row: { height: 38, paddingRight: gutter, flexDirection: 'row', alignItems: 'center', gap: 8 },
   guide: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: colors.guide },
+  divider: {
+    position: 'absolute',
+    right: gutter,
+    bottom: 0,
+    height: 1,
+    backgroundColor: colors.line,
+  },
   chevron: { width: 16 },
   icon: { width: 28, alignItems: 'center' },
   name: { flex: 1, fontSize: 16, lineHeight: 22, color: colors.text },

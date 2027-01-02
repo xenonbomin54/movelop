@@ -1,6 +1,7 @@
 import { type ComponentRef, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { Scope, useAiFiles } from '../ai/useAiFiles';
+import { FadeIn } from '../motion';
 import { colors, gutter } from '../theme';
 import { AiAnswer } from './AiAnswer';
 import { AiLimit, RequestBox } from './AiPanels';
@@ -58,7 +59,7 @@ export function AiFilesSheet({ ai, onOpen }: Props) {
             )}
           </View>
           {result ? (
-            <>
+            <FadeIn style={styles.faded}>
               <ScrollView
                 style={[styles.result, { maxHeight: height * 0.55 }]}
                 showsVerticalScrollIndicator={false}
@@ -82,7 +83,7 @@ export function AiFilesSheet({ ai, onOpen }: Props) {
                 <SecondaryButton label="취소" width={half} onPress={ai.cancel} />
                 <Button label="적용" width={half} onPress={ai.apply} />
               </View>
-            </>
+            </FadeIn>
           ) : (
             <>
               {talk.length > 0 && (
@@ -106,7 +107,9 @@ export function AiFilesSheet({ ai, onOpen }: Props) {
                       <View style={styles.bubble}>
                         <Text style={styles.request}>{question}</Text>
                       </View>
-                      <AiAnswer text={answer} />
+                      <FadeIn>
+                        <AiAnswer text={answer} />
+                      </FadeIn>
                     </View>
                   ))}
                 </ScrollView>
@@ -138,6 +141,7 @@ const styles = StyleSheet.create({
   scopeText: { fontSize: 14, lineHeight: 20, fontWeight: '500', color: colors.sub },
   selectedText: { color: colors.navy },
   box: { height: 73, marginTop: 18 },
+  faded: { flexShrink: 1 },
   result: { flexShrink: 1, marginTop: 18 },
   turn: { marginTop: 24 },
   bubble: {

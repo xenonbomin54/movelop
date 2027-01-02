@@ -1,7 +1,7 @@
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { clearAI, clearSession } from './src/ai/settings';
@@ -9,6 +9,7 @@ import { clearCodespaces, wakeCodespace } from './src/codespaces';
 import { clearLocal } from './src/handoff/local';
 import { clearBackupSession } from './src/handoff/server';
 import { clearMedia } from './src/media';
+import { FadeIn, Presence, Screen } from './src/motion';
 import { clearCache, type Project } from './src/projects';
 import { AiSettingsScreen } from './src/screens/AiSettingsScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -17,10 +18,10 @@ import { SplashScreen } from './src/screens/SplashScreen';
 import { StartScreen } from './src/screens/StartScreen';
 import { WorkScreen } from './src/screens/WorkScreen';
 import { clearToken, loadToken, saveToken } from './src/session';
-type Screen = 'splash' | 'start' | 'login' | 'main';
+type Stage = 'splash' | 'start' | 'login' | 'main';
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('splash');
+  const [screen, setScreen] = useState<Stage>('splash');
   const [token, setToken] = useState('');
   const [project, setProject] = useState<Project | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
@@ -88,37 +89,46 @@ export default function App() {
       <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
         <StatusBar style={visible === 'splash' ? 'auto' : 'dark'} />
         {visible === 'splash' && <SplashScreen onDone={leaveSplash} />}
-        {visible === 'start' && <StartScreen onStart={() => setScreen('login')} />}
-        {visible === 'login' && <LoginScreen onLogin={login} onCancel={cancelLogin} />}
-        {visible === 'main' && (
-          <MainScreen
-            token={token}
-            onOpen={setProject}
-            onAiSettings={openAi}
-            onLogout={logout}
-            onExpired={expire}
-          />
+        {visible !== 'splash' && (
+          <FadeIn key={visible} style={styles.fill}>
+            {visible === 'start' && <StartScreen onStart={() => setScreen('login')} />}
+            {visible === 'login' && <LoginScreen onLogin={login} onCancel={cancelLogin} />}
+            {visible === 'main' && (
+              <MainScreen
+                token={token}
+                onOpen={setProject}
+                onAiSettings={openAi}
+                onLogout={logout}
+                onExpired={expire}
+              />
+            )}
+          </FadeIn>
         )}
         {/* 돌아왔을 때 스크롤이 그대로 있도록 앞 화면 위에 겹친다 */}
-        {project && (
-          <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-            <WorkScreen
-              key={project.id}
-              token={token}
-              project={project}
-              onAiSettings={openAi}
-              onBack={closeProject}
-              onExpired={expire}
-              onLogin={loginAgain}
-            />
-          </View>
-        )}
-        {aiOpen && (
-          <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-            <AiSettingsScreen onBack={() => setAiOpen(false)} />
-          </View>
-        )}
+        <Presence>
+          {project && (
+            <Screen key={project.id}>
+              <WorkScreen
+                token={token}
+                project={project}
+                onAiSettings={openAi}
+                onBack={closeProject}
+                onExpired={expire}
+                onLogin={loginAgain}
+              />
+            </Screen>
+          )}
+        </Presence>
+        <Presence>
+          {aiOpen && (
+            <Screen>
+              <AiSettingsScreen onBack={() => setAiOpen(false)} />
+            </Screen>
+          )}
+        </Presence>
       </KeyboardProvider>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

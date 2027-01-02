@@ -37,6 +37,7 @@ import {
   type Project,
 } from '../projects';
 import { Text } from '../components/Text';
+import { Presence, smoothNext } from '../motion';
 import { colors, gutter, inputFont } from '../theme';
 
 type Props = {
@@ -134,6 +135,7 @@ export function MainScreen({ token, onOpen, onAiSettings, onLogout, onExpired }:
   };
 
   const togglePin = (id: string) => {
+    smoothNext();
     const next = pins.includes(id) ? pins.filter((pin) => pin !== id) : [...pins, id];
     setPins(next);
     savePins(next);
@@ -245,54 +247,62 @@ export function MainScreen({ token, onOpen, onAiSettings, onLogout, onExpired }:
         </>
       )}
 
-      {menu && (
-        <Menu
-          y={menu.y}
-          offset={17}
-          width={218}
-          onClose={() => setMenu(null)}
-          items={[
-            ...(menu.project.canRename
-              ? [{ label: '이름 변경', onPress: () => setRenaming(menu.project) }]
-              : []),
-            {
-              label: pins.includes(menu.project.id) ? '고정 해제' : '상단에 고정',
-              onPress: () => togglePin(menu.project.id),
-            },
-          ]}
-        />
-      )}
-      {profileMenuY !== null && (
-        <Menu
-          y={profileMenuY}
-          offset={42}
-          width={162}
-          onClose={() => setProfileMenuY(null)}
-          items={[
-            { label: 'AI 설정', onPress: onAiSettings },
-            { label: '로그아웃', onPress: onLogout },
-          ]}
-        />
-      )}
-      {creating && (
-        <NameSheet
-          title="새 프로젝트"
-          {...nameField}
-          submitLabel="만들기"
-          onSubmit={create}
-          onClose={() => setCreating(false)}
-        />
-      )}
-      {renaming && (
-        <NameSheet
-          title="이름 변경"
-          {...nameField}
-          submitLabel="저장"
-          initialName={renaming.fullName.split('/')[1]}
-          onSubmit={(name) => rename(renaming, name)}
-          onClose={() => setRenaming(null)}
-        />
-      )}
+      <Presence>
+        {menu && (
+          <Menu
+            y={menu.y}
+            offset={17}
+            width={218}
+            onClose={() => setMenu(null)}
+            items={[
+              ...(menu.project.canRename
+                ? [{ label: '이름 변경', onPress: () => setRenaming(menu.project) }]
+                : []),
+              {
+                label: pins.includes(menu.project.id) ? '고정 해제' : '상단에 고정',
+                onPress: () => togglePin(menu.project.id),
+              },
+            ]}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {profileMenuY !== null && (
+          <Menu
+            y={profileMenuY}
+            offset={42}
+            width={162}
+            onClose={() => setProfileMenuY(null)}
+            items={[
+              { label: 'AI 설정', onPress: onAiSettings },
+              { label: '로그아웃', onPress: onLogout },
+            ]}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {creating && (
+          <NameSheet
+            title="새 프로젝트"
+            {...nameField}
+            submitLabel="만들기"
+            onSubmit={create}
+            onClose={() => setCreating(false)}
+          />
+        )}
+      </Presence>
+      <Presence>
+        {renaming && (
+          <NameSheet
+            title="이름 변경"
+            {...nameField}
+            submitLabel="저장"
+            initialName={renaming.fullName.split('/')[1]}
+            onSubmit={(name) => rename(renaming, name)}
+            onClose={() => setRenaming(null)}
+          />
+        )}
+      </Presence>
     </View>
   );
 }

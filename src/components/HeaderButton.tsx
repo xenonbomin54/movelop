@@ -1,23 +1,27 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Animated, Pressable, StyleSheet } from 'react-native';
+import { usePress } from '../motion';
 import { colors } from '../theme';
 import { EditIcon } from './Icons';
 import { Text } from './Text';
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 type Props = { label: string; onPress: () => void; color?: string; children?: ReactNode };
 
 // 머리글 오른쪽의 작은 버튼. children이 있으면 글자 대신 아이콘을 보여준다
 export function HeaderButton({ label, onPress, color = colors.navy, children }: Props) {
+  const { press, pressed } = usePress();
   return (
-    <Pressable
+    <AnimatedPressable
+      {...press}
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
-      style={[styles.button, children ? styles.icon : styles.text]}
+      style={[styles.button, children ? styles.icon : styles.text, pressed]}
       onPress={onPress}
     >
       {children ?? <Text style={[styles.label, { color }]}>{label}</Text>}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

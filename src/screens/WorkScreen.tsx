@@ -15,6 +15,7 @@ import { NEW_FILE_MODE, type RepoFile } from '../files';
 import { type FileList, GitHubError } from '../github';
 import { loadBranch, useHandoff } from '../handoff/useHandoff';
 import { mediaKind } from '../media';
+import { Presence, Screen } from '../motion';
 import type { Project } from '../projects';
 import { ChangesScreen } from './ChangesScreen';
 import { CodeScreen } from './CodeScreen';
@@ -329,180 +330,194 @@ export function WorkScreen({ token, project: opening, onAiSettings, onBack, onEx
           onExpired={onExpired}
         />
       )}
-      {terminal && (
-        <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-          <TerminalScreen
-            token={token}
-            project={project}
-            files={forTerminal}
-            name={terminal}
-            onBack={() => setTerminal(null)}
-            onGone={() => {
-              setTerminal(null);
-              setAsking(true);
-            }}
-            onExpired={onExpired}
-          />
-        </View>
-      )}
-      {asking && (
-        <TerminalSheet
-          branch={project.branch}
-          busy={preparing}
-          onCreate={createTerminal}
-          onClose={() => setAsking(false)}
-        />
-      )}
-      {opened && drafts && (
-        <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-          {kind && !opened.asCode && !opened.created ? (
-            <MediaScreen
+      <Presence>
+        {terminal && (
+          <Screen>
+            <TerminalScreen
               token={token}
               project={project}
-              file={opened.file}
-              kind={kind}
-              draft={openedDraft}
-              changes={list.length}
-              onCode={() => setOpened({ ...opened, asCode: true })}
-              onChanges={showChanges}
-              onBack={close}
-              onExpired={onExpired}
-            />
-          ) : (
-            <CodeScreen
-              token={token}
-              project={project}
-              file={opened.file}
-              draft={openedDraft}
-              changes={list.length}
-              created={opened.created}
-              onSave={save}
-              onFinish={env && ((text) => handoff.uploadEnv(env.path, text))}
-              onAi={() => ai.open({ file: opened.file, commit: opened.commit })}
-              onAnswer={(turn) =>
-                ai.openAnswer({ file: opened.file, commit: opened.commit }, turn)
-              }
-              onAiSettings={onAiSettings}
-              onChanges={showChanges}
-              onBack={opened.asCode ? () => setOpened({ ...opened, asCode: false }) : close}
-              onExpired={onExpired}
-            />
-          )}
-        </View>
-      )}
-      {changesOpen && (
-        <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-          <ChangesScreen
-            branch={project.branch}
-            drafts={list}
-            onOpen={setDiffPath}
-            onCommit={project.local ? undefined : () => setSheet('commit')}
-            onBack={() => setChangesOpen(false)}
-          />
-        </View>
-      )}
-      {diff && (
-        <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-          <DiffScreen
-            draft={diff}
-            onRestore={() => {
-              restore(diff.path);
-              setDiffPath(null);
-              if (!diff.sha && opened?.file.path === diff.path) setOpened(null);
-            }}
-            onBack={() => setDiffPath(null)}
-          />
-        </View>
-      )}
-      {choosing && conflict && (
-        <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-          <ConflictScreen
-            theirsLabel={`${project.branch}의 변경`}
-            clashes={conflict.clashes}
-            busy={busy}
-            onSubmit={submitChoices}
-            onBack={() => {
-              if (!busy) setChoosing(false);
-            }}
-          />
-        </View>
-      )}
-      {handoff.choosing && handoff.overlap && (
-        <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-          <ConflictScreen
-            mineLabel="폰의 변경"
-            theirsLabel="PC의 변경"
-            submitLabel="이어받기"
-            clashes={handoff.overlap.clashes}
-            busy={handoff.busy}
-            onSubmit={handoff.submit}
-            onBack={handoff.closeChoices}
-          />
-        </View>
-      )}
-      {handoff.offer && (
-        <HandoffSheet
-          title="PC 작업을 이어받을까요?"
-          text={`${handoff.offer.time}에 PC에서 저장했어요.`}
-          label="바뀐 파일"
-          paths={handoff.offer.paths}
-          submitLabel="이어받기"
-          busy={handoff.busy}
-          onSubmit={handoff.accept}
-          onLater={handoff.skip}
-        />
-      )}
-      {handoff.overlap && !handoff.choosing && (
-        <HandoffSheet
-          title="양쪽에서 같은 곳을 고쳤어요"
-          text={'PC와 폰에서 같은 줄을 다르게 고쳤어요.\n어느 쪽을 쓸지 골라 주세요. 나머지는 둘 다 남아요.'}
-          label="겹친 파일"
-          paths={handoff.overlap.clashes.map(({ draft }) => draft.path)}
-          submitLabel="직접 고르기"
-          busy={handoff.busy}
-          onSubmit={handoff.choose}
-          onLater={handoff.skip}
-        />
-      )}
-      {aiChange ? (
-        <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-          <DiffScreen
-            draft={{ ...aiChange.draft, base: aiChange.before }}
-            onBack={() => setAiPath(null)}
-          />
-        </View>
-      ) : (
-        <AiFilesSheet ai={ai} onOpen={setAiPath} />
-      )}
-      {sheet && (
-        <Sheet
-          onClose={() => {
-            if (!busy) setSheet(null);
-          }}
-        >
-          {sheet === 'conflict' && conflict ? (
-            <ConflictSheet
-              branch={project.branch}
-              result={conflict}
-              busy={busy}
-              onChoose={() => {
-                setSheet(null);
-                setChoosing(true);
+              files={forTerminal}
+              name={terminal}
+              onBack={() => setTerminal(null)}
+              onGone={() => {
+                setTerminal(null);
+                setAsking(true);
               }}
-              onNewBranch={() => submitNewBranch(list)}
+              onExpired={onExpired}
             />
-          ) : (
-            <CommitSheet
+          </Screen>
+        )}
+      </Presence>
+      <Presence>
+        {opened && drafts && (
+          <Screen>
+            {kind && !opened.asCode && !opened.created ? (
+              <MediaScreen
+                token={token}
+                project={project}
+                file={opened.file}
+                kind={kind}
+                draft={openedDraft}
+                changes={list.length}
+                onCode={() => setOpened({ ...opened, asCode: true })}
+                onChanges={showChanges}
+                onBack={close}
+                onExpired={onExpired}
+              />
+            ) : (
+              <CodeScreen
+                token={token}
+                project={project}
+                file={opened.file}
+                draft={openedDraft}
+                changes={list.length}
+                created={opened.created}
+                onSave={save}
+                onFinish={env && ((text) => handoff.uploadEnv(env.path, text))}
+                onAi={() => ai.open({ file: opened.file, commit: opened.commit })}
+                onAnswer={(turn) =>
+                  ai.openAnswer({ file: opened.file, commit: opened.commit }, turn)
+                }
+                onAiSettings={onAiSettings}
+                onChanges={showChanges}
+                onBack={opened.asCode ? () => setOpened({ ...opened, asCode: false }) : close}
+                onExpired={onExpired}
+              />
+            )}
+          </Screen>
+        )}
+      </Presence>
+      <Presence>
+        {changesOpen && (
+          <Screen>
+            <ChangesScreen
               branch={project.branch}
-              message={message}
-              busy={busy}
-              onMessage={setMessage}
-              onSubmit={() => submit(list)}
-              onClose={() => setSheet(null)}
+              drafts={list}
+              onOpen={setDiffPath}
+              onCommit={project.local ? undefined : () => setSheet('commit')}
+              onBack={() => setChangesOpen(false)}
             />
-          )}
-        </Sheet>
-      )}
+          </Screen>
+        )}
+      </Presence>
+      <Presence>
+        {diff && (
+          <Screen>
+            <DiffScreen
+              draft={diff}
+              onRestore={() => {
+                restore(diff.path);
+                setDiffPath(null);
+                if (!diff.sha && opened?.file.path === diff.path) setOpened(null);
+              }}
+              onBack={() => setDiffPath(null)}
+            />
+          </Screen>
+        )}
+      </Presence>
+      <Presence>
+        {choosing && conflict && (
+          <Screen>
+            <ConflictScreen
+              theirsLabel={`${project.branch}의 변경`}
+              clashes={conflict.clashes}
+              busy={busy}
+              onSubmit={submitChoices}
+              onBack={() => {
+                if (!busy) setChoosing(false);
+              }}
+            />
+          </Screen>
+        )}
+      </Presence>
+      <Presence>
+        {handoff.choosing && handoff.overlap && (
+          <Screen>
+            <ConflictScreen
+              mineLabel="폰의 변경"
+              theirsLabel="PC의 변경"
+              submitLabel="이어받기"
+              clashes={handoff.overlap.clashes}
+              busy={handoff.busy}
+              onSubmit={handoff.submit}
+              onBack={handoff.closeChoices}
+            />
+          </Screen>
+        )}
+      </Presence>
+      <Presence>
+        {aiChange && (
+          <Screen>
+            <DiffScreen
+              draft={{ ...aiChange.draft, base: aiChange.before }}
+              onBack={() => setAiPath(null)}
+            />
+          </Screen>
+        )}
+      </Presence>
+      {/* 창이 닫히는 동안 다른 창이 열리면 함께 닫혀서 한 번에 하나만 둔다 */}
+      <Presence>
+        {sheet ? (
+          <Sheet
+            onClose={() => {
+              if (!busy) setSheet(null);
+            }}
+          >
+            {sheet === 'conflict' && conflict ? (
+              <ConflictSheet
+                branch={project.branch}
+                result={conflict}
+                busy={busy}
+                onChoose={() => {
+                  setSheet(null);
+                  setChoosing(true);
+                }}
+                onNewBranch={() => submitNewBranch(list)}
+              />
+            ) : (
+              <CommitSheet
+                branch={project.branch}
+                message={message}
+                busy={busy}
+                onMessage={setMessage}
+                onSubmit={() => submit(list)}
+                onClose={() => setSheet(null)}
+              />
+            )}
+          </Sheet>
+        ) : asking ? (
+          <TerminalSheet
+            branch={project.branch}
+            busy={preparing}
+            onCreate={createTerminal}
+            onClose={() => setAsking(false)}
+          />
+        ) : handoff.offer ? (
+          <HandoffSheet
+            title="PC 작업을 이어받을까요?"
+            text={`${handoff.offer.time}에 PC에서 저장했어요.`}
+            label="바뀐 파일"
+            paths={handoff.offer.paths}
+            submitLabel="이어받기"
+            busy={handoff.busy}
+            onSubmit={handoff.accept}
+            onLater={handoff.skip}
+          />
+        ) : handoff.overlap && !handoff.choosing ? (
+          <HandoffSheet
+            title="양쪽에서 같은 곳을 고쳤어요"
+            text={'PC와 폰에서 같은 줄을 다르게 고쳤어요.\n어느 쪽을 쓸지 골라 주세요. 나머지는 둘 다 남아요.'}
+            label="겹친 파일"
+            paths={handoff.overlap.clashes.map(({ draft }) => draft.path)}
+            submitLabel="직접 고르기"
+            busy={handoff.busy}
+            onSubmit={handoff.choose}
+            onLater={handoff.skip}
+          />
+        ) : ai.opened && !aiChange ? (
+          <AiFilesSheet ai={ai} onOpen={setAiPath} />
+        ) : null}
+      </Presence>
     </View>
   );
 }

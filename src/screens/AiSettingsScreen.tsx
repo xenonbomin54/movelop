@@ -7,6 +7,7 @@ import { CheckIcon } from '../components/Icons';
 import { KeySheet } from '../components/KeySheet';
 import { Text } from '../components/Text';
 import { WorkHeader } from '../components/WorkHeader';
+import { Presence } from '../motion';
 import { colors, gutter } from '../theme';
 import { useBack } from './useBack';
 
@@ -68,21 +69,23 @@ export function AiSettingsScreen({ onBack }: { onBack: () => void }) {
           </View>
         </ScrollView>
       )}
-      {opened && (
-        <KeySheet
-          id={opened}
-          connected={state?.connected.includes(opened) ?? false}
-          onSaved={() => {
-            setOpened(null);
-            choose(opened);
-          }}
-          onRemoved={() => {
-            setOpened(null);
-            load();
-          }}
-          onClose={() => setOpened(null)}
-        />
-      )}
+      <Presence>
+        {opened && (
+          <KeySheet
+            id={opened}
+            connected={state?.connected.includes(opened) ?? false}
+            onSaved={() => {
+              setOpened(null);
+              choose(opened);
+            }}
+            onRemoved={() => {
+              setOpened(null);
+              load();
+            }}
+            onClose={() => setOpened(null)}
+          />
+        )}
+      </Presence>
     </View>
   );
 }

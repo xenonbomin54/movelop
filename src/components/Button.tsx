@@ -1,9 +1,11 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Animated, Pressable, StyleSheet } from 'react-native';
+import { usePress } from '../motion';
 import { colors } from '../theme';
 import { Text } from './Text';
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const HEIGHT = 52;
 
 type Props = {
@@ -27,12 +29,14 @@ function gradientPoints(width: number) {
 }
 
 export function Button({ label, width, icon, disabled, onPress }: Props) {
+  const { press, pressed } = usePress();
   return (
-    <Pressable
+    <AnimatedPressable
+      {...press}
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={disabled && styles.disabled}
+      style={[disabled && styles.disabled, pressed]}
     >
       <LinearGradient
         colors={colors.gradient}
@@ -42,7 +46,7 @@ export function Button({ label, width, icon, disabled, onPress }: Props) {
         {icon}
         <Text style={styles.label}>{label}</Text>
       </LinearGradient>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -55,15 +59,17 @@ export function SecondaryButton({
   disabled,
   onPress,
 }: SecondaryProps) {
+  const { press, pressed } = usePress();
   return (
-    <Pressable
+    <AnimatedPressable
+      {...press}
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={[styles.button, styles.secondary, { width }, disabled && styles.disabled]}
+      style={[styles.button, styles.secondary, { width }, disabled && styles.disabled, pressed]}
     >
       <Text style={[styles.label, { color }]}>{label}</Text>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
