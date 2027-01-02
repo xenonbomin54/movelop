@@ -3,7 +3,7 @@ import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { bodyOf, type Cursor } from '../editor';
 import type { Selection } from '../selection';
 import { colors } from '../theme';
-import { colAt, LINE, widthOf } from './CodeList';
+import { colAt, lineHeight, widthOf } from './CodeList';
 import { AiIcon, CopyIcon, CutIcon, EditIcon, PasteIcon } from './Icons';
 
 const GRAB = 44; // 손잡이를 잡을 수 있는 폭
@@ -46,7 +46,7 @@ export function SelectionLayer({
   const xOf = ({ line, col }: Cursor) => codeLeft + widthOf(bodyOf(lines[line]).slice(0, col));
 
   const move = (end: 'from' | 'to', x: number, y: number) => {
-    const line = Math.min(Math.max(Math.floor(y / LINE), 0), lines.length - 1);
+    const line = Math.min(Math.max(Math.floor(y / lineHeight()), 0), lines.length - 1);
     onMove(end, { line, col: colAt(bodyOf(lines[line]), x - codeLeft) });
   };
   const drag = (value: boolean) => {
@@ -56,8 +56,8 @@ export function SelectionLayer({
 
   return (
     <>
-      <Handle end="from" x={xOf(from)} y={from.line * LINE} onMove={move} onDragging={drag} />
-      <Handle end="to" x={xOf(to)} y={to.line * LINE} onMove={move} onDragging={drag} />
+      <Handle end="from" x={xOf(from)} y={from.line * lineHeight()} onMove={move} onDragging={drag} />
+      <Handle end="to" x={xOf(to)} y={to.line * lineHeight()} onMove={move} onDragging={drag} />
       {!dragging && (
         <View
           style={[
@@ -82,8 +82,8 @@ export function SelectionLayer({
 // 고른 곳 바로 아래에 둔다. 자리가 없으면 위로, 위에도 없으면 화면 가운데로 옮긴다
 function menuPlace(x: number, first: number, last: number, view: Visible, width: number) {
   const clamp = (value: number, min: number, max: number) => Math.max(Math.min(value, max), min);
-  const below = (last + 1) * LINE + 16 - view.top;
-  const above = first * LINE - 16 - MENU_HEIGHT - view.top;
+  const below = (last + 1) * lineHeight() + 16 - view.top;
+  const above = first * lineHeight() - 16 - MENU_HEIGHT - view.top;
   const fits = (y: number) => y >= 8 && y + MENU_HEIGHT <= view.height - 8;
   const y = fits(below) ? below : fits(above) ? above : (view.height - MENU_HEIGHT) / 2;
   const left = clamp(x - view.left - width / 2, 16, view.width - 16 - width);
@@ -108,7 +108,7 @@ function Handle(props: HandleProps) {
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         const { x, y, onDragging } = latest.current;
-        grabbed.current = { x, y: y + LINE / 2 };
+        grabbed.current = { x, y: y + lineHeight() / 2 };
         onDragging(true);
       },
       onPanResponderMove: (_, { dx, dy }) => {
@@ -125,9 +125,9 @@ function Handle(props: HandleProps) {
     <View
       {...responder.panHandlers}
       accessibilityLabel={end === 'from' ? '선택 시작' : '선택 끝'}
-      style={[styles.handle, { left: x - GRAB / 2, top: y - 14 }]}
+      style={[styles.handle, { left: x - GRAB / 2, top: y - 14, height: lineHeight() + 28 }]}
     >
-      <View style={styles.bar} />
+      <View style={[styles.bar, { height: lineHeight() }]} />
       <View style={[styles.knob, end === 'from' ? styles.knobTop : styles.knobBottom]} />
     </View>
   );
@@ -152,13 +152,12 @@ const MenuButton = ({ label, Icon, color, onPress }: MenuButtonProps) => (
 );
 
 const styles = StyleSheet.create({
-  handle: { position: 'absolute', width: GRAB, height: LINE + 28 },
+  handle: { position: 'absolute', width: GRAB },
   bar: {
     position: 'absolute',
     top: 14,
     left: GRAB / 2 - 1,
     width: 2,
-    height: LINE,
     backgroundColor: colors.navy,
   },
   knob: {

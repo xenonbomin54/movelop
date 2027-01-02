@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  type HostInstance,
   Image,
   Pressable,
   RefreshControl,
@@ -43,12 +42,11 @@ import { colors, gutter, inputFont } from '../theme';
 type Props = {
   token: string;
   onOpen: (project: Project) => void;
-  onAiSettings: () => void;
-  onLogout: () => void;
+  onSettings: (user: User | null) => void;
   onExpired: () => void;
 };
 
-export function MainScreen({ token, onOpen, onAiSettings, onLogout, onExpired }: Props) {
+export function MainScreen({ token, onOpen, onSettings, onExpired }: Props) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
@@ -58,11 +56,9 @@ export function MainScreen({ token, onOpen, onAiSettings, onLogout, onExpired }:
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState('');
-  const [profileMenuY, setProfileMenuY] = useState<number | null>(null);
   const [menu, setMenu] = useState<{ project: Project; y: number } | null>(null);
   const [renaming, setRenaming] = useState<Project | null>(null);
   const [creating, setCreating] = useState(false);
-  const avatar = useRef<HostInstance>(null);
   const active = useRef(true);
   const local = useRef<Project[]>([]); // PC에만 있는 프로젝트. 받지 못하면 전에 받은 것을 보여준다
 
@@ -170,11 +166,10 @@ export function MainScreen({ token, onOpen, onAiSettings, onLogout, onExpired }:
       <View style={styles.header}>
         <Logo />
         <Pressable
-          ref={avatar}
           accessibilityRole="button"
-          accessibilityLabel="프로필 메뉴"
+          accessibilityLabel="설정"
           hitSlop={8}
-          onPress={() => avatar.current?.measureInWindow((_x, y) => setProfileMenuY(y))}
+          onPress={() => onSettings(user)}
         >
           <Image source={user ? { uri: user.avatarUrl } : undefined} style={styles.avatar} />
         </Pressable>
@@ -262,20 +257,6 @@ export function MainScreen({ token, onOpen, onAiSettings, onLogout, onExpired }:
                 label: pins.includes(menu.project.id) ? '고정 해제' : '상단에 고정',
                 onPress: () => togglePin(menu.project.id),
               },
-            ]}
-          />
-        )}
-      </Presence>
-      <Presence>
-        {profileMenuY !== null && (
-          <Menu
-            y={profileMenuY}
-            offset={42}
-            width={162}
-            onClose={() => setProfileMenuY(null)}
-            items={[
-              { label: 'AI 설정', onPress: onAiSettings },
-              { label: '로그아웃', onPress: onLogout },
             ]}
           />
         )}

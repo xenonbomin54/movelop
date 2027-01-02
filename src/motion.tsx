@@ -103,6 +103,9 @@ export function usePress() {
   return { press: { onPressIn, onPressOut }, pressed: { transform: [{ scale }] } };
 }
 
+// 스위치처럼 이미 있는 것을 옮긴다
+export const glide = (value: Animated.Value, to: number) => run(value, to, LEAVE);
+
 // 열린 정도에 맞춰 돌린다
 export function useTurn(open: boolean) {
   const [value] = useState(() => new Animated.Value(open ? 1 : 0));

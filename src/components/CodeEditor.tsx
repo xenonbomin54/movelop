@@ -36,6 +36,7 @@ import {
 } from '../editor';
 import { highlight, TAB, type Token } from '../highlight';
 import { extend, selectAt, selectedText, type Selection } from '../selection';
+import { useTextSize } from '../textSize';
 import { codeFont, colors, gutter } from '../theme';
 import { CodeKeys, type Tool } from './CodeKeys';
 import {
@@ -43,11 +44,12 @@ import {
   CodeList,
   colAt,
   columnsOf,
-  LINE,
+  lineHeight,
   longestOf,
   markOf,
   numberWidthOf,
   type Pin,
+  widthFor,
   widthOf,
 } from './CodeList';
 import { SelectionLayer } from './SelectionLayer';
@@ -158,6 +160,7 @@ type Props = {
 export function CodeEditor({ path, title, text, firstLine, onChange, onCancel, onDone, onAi, start }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const size = useTextSize('code');
   const [state, setState] = useState(() => {
     const doc = openDoc(text);
     if (!start) return { doc, window: windowAround(doc.lines, firstLine) };
@@ -181,7 +184,7 @@ export function CodeEditor({ path, title, text, firstLine, onChange, onCancel, o
   const input = useRef<TextInputInstance>(null);
   const list = useRef<FlatList<string>>(null);
   const scroll = useRef<ScrollViewInstance>(null);
-  const view = useRef({ top: firstLine * LINE, left: 0, height: 0 });
+  const view = useRef({ top: firstLine * lineHeight(), left: 0, height: 0 });
   const lineTokens = useRef(new Map<string, Token[]>());
 
   const { doc, window } = state;
@@ -230,10 +233,10 @@ export function CodeEditor({ path, title, text, firstLine, onChange, onCancel, o
     const { lines, to } = current.current.doc;
     const { top, left, height } = view.current;
     if (height === 0) return;
-    const y = to.line * LINE;
+    const y = to.line * lineHeight();
     if (y < top) list.current?.scrollToOffset({ offset: y, animated: false });
-    else if (y + LINE * 2 > top + height) {
-      list.current?.scrollToOffset({ offset: y + LINE * 2 - height, animated: false });
+    else if (y + lineHeight() * 2 > top + height) {
+      list.current?.scrollToOffset({ offset: y + lineHeight() * 2 - height, animated: false });
     }
     const x = widthOf(lines[to.line].slice(0, to.col));
     const space = width - numberWidthOf(lines.length) - 24;
@@ -394,7 +397,7 @@ export function CodeEditor({ path, title, text, firstLine, onChange, onCancel, o
     const end = to.line > last ? { line: last, col: bodyOf(lines[last]).length } : to;
     const whole = same(from, to) || from.line > last;
     const selection = whole ? selectAt(lines, end.line, null) : { from, to: end, whole: false };
-    onAi(lines.join(NEWLINE), Math.round(view.current.top / LINE), selection);
+    onAi(lines.join(NEWLINE), Math.round(view.current.top / lineHeight()), selection);
   };
 
   const useTool = (tool: Tool) => {
@@ -428,7 +431,7 @@ export function CodeEditor({ path, title, text, firstLine, onChange, onCancel, o
           accessibilityRole="button"
           hitSlop={16}
           onPress={() =>
-            onDone(current.current.doc.lines.join(NEWLINE), Math.round(view.current.top / LINE))
+            onDone(current.current.doc.lines.join(NEWLINE), Math.round(view.current.top / lineHeight()))
           }
         >
           <Text style={styles.done}>완료</Text>
@@ -441,7 +444,7 @@ export function CodeEditor({ path, title, text, firstLine, onChange, onCancel, o
         longest={longest + 4}
         numberWidth={numberWidth}
         firstLine={firstLine}
-        paddingBottom={focused ? LINE : insets.bottom + 24}
+        paddingBottom={focused ? lineHeight() : insets.bottom + 24}
         listRef={list}
         scrollRef={scroll}
         onTop={(y) => {
@@ -463,22 +466,26 @@ export function CodeEditor({ path, title, text, firstLine, onChange, onCancel, o
               style={[
                 styles.inputFrame,
                 {
-                  top: (native ? doc.to.line : window.start) * LINE,
+                  top: (native ? doc.to.line : window.start) * lineHeight(),
                   left: codeLeft,
-                  width: Math.max(width, (longest + 12) * 8.5),
-                  height: (native ? 1 : window.count) * LINE,
+                  width: Math.max(width, widthFor(longest + 12)),
+                  height: (native ? 1 : window.count) * lineHeight(),
                 },
               ]}
             >
               <TextInput
+                // 아이폰은 이미 있는 글자에 새 크기를 반영하지 않아 커서가 어긋나서 새로 만든다
+                key={OWN_SELECTION ? undefined : size}
                 ref={input}
                 multiline
                 scrollEnabled={false}
                 style={[
                   styles.input,
                   {
-                    top: native ? (window.start - doc.to.line) * LINE : 0,
-                    height: window.count * LINE,
+                    top: native ? (window.start - doc.to.line) * lineHeight() : 0,
+                    height: window.count * lineHeight(),
+                    fontSize: size,
+                    lineHeight: lineHeight(),
                   },
                   // 보이는 상태에서 글자색을 바꾸면 이미 있는 글자에 반영되지 않아서 통째로 숨긴다
                   OWN_SELECTION && styles.native,
@@ -594,8 +601,6 @@ const styles = StyleSheet.create({
     outlineStyle: 'solid',
     outlineWidth: 0,
     fontFamily: codeFont,
-    fontSize: 14,
-    lineHeight: LINE,
     includeFontPadding: false,
     textAlignVertical: 'top',
   },

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CodeLine, CodeList, LINE, longestOf, numberWidthOf } from '../components/CodeList';
+import { CodeLine, CodeList, lineHeight, longestOf, numberWidthOf } from '../components/CodeList';
 import { HeaderButton } from '../components/HeaderButton';
 import { Text } from '../components/Text';
 import { WorkHeader } from '../components/WorkHeader';
@@ -9,6 +9,7 @@ import { type DiffLine, hunksOf } from '../diff';
 import type { Draft } from '../drafts';
 import { fileName, folderName } from '../files';
 import { highlight } from '../highlight';
+import { useTextSize } from '../textSize';
 import { colors } from '../theme';
 import { useBack } from './useBack';
 
@@ -20,6 +21,7 @@ export function DiffScreen({ draft, onRestore, onBack }: Props) {
   useBack(onBack);
 
   // 묶음 사이에는 null을 넣어 한 줄 띄운다
+  const size = useTextSize('code');
   const { rows, longest, numberWidth } = useMemo(() => {
     if (draft.base64) return { rows: [], longest: 0, numberWidth: 0 };
     const before = highlight(draft.path, draft.base);
@@ -36,7 +38,7 @@ export function DiffScreen({ draft, onRestore, onBack }: Props) {
       longest: longestOf(lines.map((line) => line?.tokens ?? [])),
       numberWidth: numberWidthOf(after.length),
     };
-  }, [draft]);
+  }, [draft, size]);
 
   const added = !draft.sha;
   const label = added ? '파일 삭제' : '원본 복원';
@@ -91,7 +93,7 @@ export function DiffScreen({ draft, onRestore, onBack }: Props) {
                 pin={pin}
               />
             ) : (
-              <View style={styles.gap} />
+              <View style={{ height: lineHeight() }} />
             )
           }
         />
@@ -102,6 +104,5 @@ export function DiffScreen({ draft, onRestore, onBack }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  gap: { height: LINE },
   message: { marginTop: 60, fontSize: 16, lineHeight: 22, textAlign: 'center', color: colors.sub },
 });

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, fetchCode, fetchFiles, GitHubError, push } from './github';
 import { NEW_FILE_MODE } from './files';
 import { type Project, read, write } from './projects';
+import { loadSwitches } from './switches';
 import { DEVCONTAINER, setupFiles, TERMINAL_PORT } from './terminal/setup';
 
 const NAME = 'Movelop'; // 앱이 만든 Codespace에 붙이는 이름. 다른 곳에서 만든 것은 건드리지 않는다
@@ -101,6 +102,7 @@ export const stopCodespace = (token: string, name: string) =>
 
 // 기다리지 않아도 되게 미리 켜 둔다. 이미 만든 것만 켜고, 안 되면 터미널을 열 때 다시 켠다
 export async function wakeCodespace(token: string, project?: Project) {
+  if (!(await loadSwitches()).wake) return;
   const known = await loadKnown();
   const name = project ? known.names[project.id] : known.last;
   if (!name) return;
@@ -140,9 +142,11 @@ const CORES = 2;
 
 type Usage = { product: string; sku: string; grossAmount: number };
 
+export type Hours = { left: number; total: number };
+
 // 이번 달 남은 무료 시간. 앱이 만드는 2코어로 쓸 때의 시간이다. 알 수 없으면 null.
 // GitHub는 코어 수에 맞춰 값을 매기므로 금액으로 코어시간을 구한다. 몇 시간 늦게 반영된다
-export async function hoursLeft(token: string): Promise<number | null> {
+export async function hoursLeft(token: string): Promise<Hours | null> {
   const { login, plan } = await api(token, '/user');
   const free = FREE_CORE_HOURS[plan?.name];
   if (!free) return null;
@@ -154,5 +158,6 @@ export async function hoursLeft(token: string): Promise<number | null> {
   const cost = usageItems
     .filter(({ product, sku }) => /codespaces/i.test(product) && !/storage/i.test(sku))
     .reduce((sum, { grossAmount }) => sum + grossAmount, 0);
-  return Math.max(0, Math.floor((free - cost / CORE_HOUR_PRICE) / CORES));
+  const left = Math.max(0, Math.floor((free - cost / CORE_HOUR_PRICE) / CORES));
+  return { left, total: free / CORES };
 }

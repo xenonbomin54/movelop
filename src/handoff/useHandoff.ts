@@ -4,6 +4,7 @@ import type { Side } from '../diff';
 import { type Draft, replaceDrafts } from '../drafts';
 import { fetchFiles, fetchHead, type FileList, GitHubError } from '../github';
 import { formatTime, type Project, read, write } from '../projects';
+import { loadSwitches } from '../switches';
 import type { Code, EnvFile } from './format';
 import { BackupError, type Item, listBackups, loadCode, loadEnv, type Saved, saveEnv } from './server';
 import { choose, combine, draftsOf, type PcClash, rebaseLocal, settleLocal } from './take';
@@ -60,9 +61,12 @@ export function useHandoff({ token, project, drafts, editing, idle, onTake, onEx
     if (checking.current) return;
     checking.current = true;
     try {
+      const switches = await loadSwitches();
+      if (!switches.env && (local || !switches.code)) return;
       const [items, saved] = await Promise.all([listBackups(token, id), read<Taken>(takenKey(id))]);
       const taken = saved ?? NOTHING;
-      const find = (kind: Item['kind']) => items.find((item) => item.kind === kind);
+      const find = (kind: Item['kind']) =>
+        switches[kind] ? items.find((item) => item.kind === kind) : undefined; // 설정에서 끈 것은 없는 셈 친다
       const codeItem = find('code');
       const envItem = find('env');
       const newCode = !local && codeItem && codeItem.version !== taken.code;

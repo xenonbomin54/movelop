@@ -6,14 +6,19 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { clearAI, clearSession } from './src/ai/settings';
 import { clearCodespaces, wakeCodespace } from './src/codespaces';
+import type { User } from './src/github';
 import { clearLocal } from './src/handoff/local';
 import { clearBackupSession } from './src/handoff/server';
+import { PRIVACY, TERMS } from './src/legal';
 import { clearMedia } from './src/media';
 import { FadeIn, Presence, Screen } from './src/motion';
 import { clearCache, type Project } from './src/projects';
 import { AiSettingsScreen } from './src/screens/AiSettingsScreen';
+import { LegalScreen } from './src/screens/LegalScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { MainScreen } from './src/screens/MainScreen';
+import { PlanScreen } from './src/screens/PlanScreen';
+import { SettingsScreen, type SettingsPage } from './src/screens/SettingsScreen';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { StartScreen } from './src/screens/StartScreen';
 import { WorkScreen } from './src/screens/WorkScreen';
@@ -24,6 +29,8 @@ export default function App() {
   const [screen, setScreen] = useState<Stage>('splash');
   const [token, setToken] = useState('');
   const [project, setProject] = useState<Project | null>(null);
+  const [settings, setSettings] = useState<{ user: User | null } | null>(null);
+  const [page, setPage] = useState<SettingsPage | null>(null); // 설정에서 연 화면
   const [aiOpen, setAiOpen] = useState(false);
   const [fontsLoaded, fontsFailed] = useFonts({
     'Pretendard-Regular': require('./assets/fonts/Pretendard-Regular.otf'),
@@ -57,6 +64,8 @@ export default function App() {
     clearLocal();
     setToken('');
     setProject(null);
+    setSettings(null);
+    setPage(null);
     setAiOpen(false);
     setScreen('start');
   }, []);
@@ -72,7 +81,11 @@ export default function App() {
     leave();
   }, [leave]);
 
+  const openSettings = useCallback((user: User | null) => setSettings({ user }), []);
+
   const openAi = useCallback(() => setAiOpen(true), []);
+
+  const closePage = useCallback(() => setPage(null), []);
 
   const closeProject = useCallback(() => setProject(null), []);
 
@@ -97,8 +110,7 @@ export default function App() {
               <MainScreen
                 token={token}
                 onOpen={setProject}
-                onAiSettings={openAi}
-                onLogout={logout}
+                onSettings={openSettings}
                 onExpired={expire}
               />
             )}
@@ -116,6 +128,32 @@ export default function App() {
                 onExpired={expire}
                 onLogin={loginAgain}
               />
+            </Screen>
+          )}
+        </Presence>
+        <Presence>
+          {settings && (
+            <Screen>
+              <SettingsScreen
+                token={token}
+                user={settings.user}
+                aiOpen={aiOpen}
+                onAiSettings={openAi}
+                onPage={setPage}
+                onLogout={logout}
+                onBack={() => setSettings(null)}
+              />
+            </Screen>
+          )}
+        </Presence>
+        <Presence>
+          {page && (
+            <Screen>
+              {page === 'plan' ? (
+                <PlanScreen onBack={closePage} />
+              ) : (
+                <LegalScreen doc={page === 'terms' ? TERMS : PRIVACY} onBack={closePage} />
+              )}
             </Screen>
           )}
         </Presence>

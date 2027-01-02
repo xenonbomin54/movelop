@@ -26,10 +26,10 @@ import {
   CodeLine,
   CodeList,
   colAt,
-  LINE,
+  isTooWide,
+  lineHeight,
   longestOf,
   markOf,
-  MAX_WIDTH,
   numberWidthOf,
   widthOf,
 } from '../components/CodeList';
@@ -46,6 +46,7 @@ import { highlight, TAB, type Token } from '../highlight';
 import type { Project } from '../projects';
 import { extend, selectAt, selectedText, type Selection } from '../selection';
 import { Presence } from '../motion';
+import { useTextSize } from '../textSize';
 import { colors } from '../theme';
 import { useBack } from './useBack';
 
@@ -100,6 +101,7 @@ export function CodeScreen({
   const [waiting, setWaiting] = useState<Selection | null>(null); // 수정을 마치면 AI에 맡길 곳
   const [dragging, setDragging] = useState(false);
   const { width } = useWindowDimensions();
+  useTextSize('code'); // 크기가 바뀌면 줄 번호 칸과 고른 곳을 다시 계산한다
   const view = useRef({ top: 0, left: 0, height: 0 });
   const list = useRef<FlatList<Row>>(null);
 
@@ -150,7 +152,7 @@ export function CodeScreen({
     return all.length > 1 && all[all.length - 1].length === 0 ? all.slice(0, -1) : all;
   }, [file.path, code, editing]);
   const numberWidth = numberWidthOf(lines?.length ?? 0);
-  const firstLine = Math.round(view.current.top / LINE);
+  const firstLine = Math.round(view.current.top / lineHeight());
   const codeLeft = numberWidth + 7;
   const source = useMemo(() => (code ?? '').split('\n'), [code]);
 
@@ -224,14 +226,14 @@ export function CodeScreen({
       : undefined;
 
   // 입력칸이나 결과가 키보드나 화면 끝에 가리면 보이는 데까지만 밀어 올린다
-  const bottom = panel && (panel.after + 1) * LINE + panel.height;
+  const bottom = panel && (panel.after + 1) * lineHeight() + panel.height;
   const reveal = () => {
     const { top, height } = view.current;
     if (height && bottom && bottom + 8 > top + height) {
       list.current?.scrollToOffset({ offset: bottom + 8 - height, animated: false });
     }
   };
-  useEffect(reveal, [bottom]);
+  useEffect(reveal, [panel?.after, panel?.height]);
 
   const leave = reviewing ? ai.close : onBack;
   useBack(original !== null ? cancel : selection ? () => setSelection(null) : leave);
@@ -242,7 +244,7 @@ export function CodeScreen({
       Alert.alert('고칠 수 없는 파일이에요', '파일이 너무 커요.');
     } else if (file.mode === SYMLINK || (!draft && !isEditable(base, file.size))) {
       Alert.alert('고칠 수 없는 파일이에요', 'UTF-8로 저장된 글자 파일만 고칠 수 있어요.');
-    } else if (longest * 8.5 > MAX_WIDTH - 200 || code.includes(TAB)) {
+    } else if (isTooWide(longest) || code.includes(TAB)) {
       Alert.alert('고칠 수 없는 파일이에요', '한 줄이 너무 길거나 특수한 빈칸이 있어요.');
     } else {
       return true;
@@ -307,14 +309,14 @@ export function CodeScreen({
           onChange={(text) => onSave(base, text)}
           onCancel={(changed) => (changed ? cancel() : setOriginal(null))}
           onDone={(text, line) => {
-            view.current = { top: line * LINE, left: 0, height: 0 };
+            view.current = { top: line * lineHeight(), left: 0, height: 0 };
             onSave(base, text);
             setOriginal(null);
             onFinish?.(text);
           }}
           onAi={(text, line, picked) => {
             if (blockSecret(file.path)) return;
-            view.current = { top: line * LINE, left: 0, height: 0 };
+            view.current = { top: line * lineHeight(), left: 0, height: 0 };
             onSave(base, text);
             setOriginal(null);
             setWaiting(picked);

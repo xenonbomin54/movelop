@@ -1,4 +1,12 @@
-import { memo, type ReactElement, type Ref, useRef, useSyncExternalStore } from 'react';
+import {
+  memo,
+  type ReactElement,
+  type Ref,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import {
   Animated,
   FlatList,
@@ -9,14 +17,22 @@ import {
   Text,
   useWindowDimensions,
   View,
+  type ViewInstance,
 } from 'react-native';
 import { bodyOf, type Cursor } from '../editor';
 import { TAB, type Token } from '../highlight';
+import { DEFAULT_SIZE, textSize, useTextSize } from '../textSize';
 import { codeFont, colors } from '../theme';
 import { KoreanRuns } from './KoreanRuns';
+import { usePinch } from './usePinch';
 
-export const LINE = 24;
-export const MAX_WIDTH = 12_000; // 한 줄이 아주 긴 파일은 여기서 …로 자른다
+// 글자 크기를 바꾸면 줄 높이, 줄 번호, 너비가 같은 비율로 바뀐다
+const scaled = (value: number) => (value * textSize('code')) / DEFAULT_SIZE.code;
+export const lineHeight = () => Math.round(scaled(24));
+export const widthFor = (columns: number) => scaled(columns * 8.5); // 어림한 너비
+
+const MAX_COLUMNS = 1_400; // 한 줄이 아주 긴 파일은 여기서 …로 자른다
+export const isTooWide = (columns: number) => columns > MAX_COLUMNS - 24;
 
 export type Pin = Animated.AnimatedInterpolation<number>;
 
@@ -27,8 +43,8 @@ export function columnsOf(text: string) {
   return count;
 }
 
-// 글자 하나의 폭. 기기 글꼴마다 달라서 코드를 처음 그릴 때 잰다
-const measured = { char: 8.43, tab: 16.86, wide: 16.86 };
+// 크기가 1일 때 글자 하나의 폭. 기기 글꼴마다 달라서 코드를 그릴 때 잰다
+const measured = { char: 0.602, tab: 1.204, wide: 1.204 };
 
 // 한글은 프리텐다드로 그리되 입력창이 그리는 너비에 맞춘다. 너비를 재면 다시 그린다
 const watchers = new Set<() => void>();
@@ -36,14 +52,15 @@ const watchWide = (watcher: () => void) => {
   watchers.add(watcher);
   return () => void watchers.delete(watcher);
 };
-const useWide = () => useSyncExternalStore(watchWide, () => measured.wide);
+const useWide = () => useSyncExternalStore(watchWide, () => measured.wide) * useTextSize('code');
 
 const charWidth = (char: string) =>
-  char === '\t' || char === TAB
+  textSize('code') *
+  (char === '\t' || char === TAB
     ? measured.tab
     : char.charCodeAt(0) > 0x10ff
       ? measured.wide
-      : measured.char;
+      : measured.char);
 
 export function widthOf(text: string) {
   let width = 0;
@@ -73,14 +90,15 @@ export function markOf(lines: string[], { from, to }: { from: Cursor; to: Cursor
   return { left, width: right - left };
 }
 
-const Ruler = ({ char, kind }: { char: string; kind: keyof typeof measured }) => (
+const Ruler = ({ char, kind, size }: { char: string; kind: keyof typeof measured; size: number }) => (
   <Text
-    style={styles.ruler}
+    style={[styles.ruler, { fontSize: size }]}
     accessible={false}
     allowFontScaling={false}
     onLayout={({ nativeEvent: { layout } }) => {
       if (layout.width === 0) return;
-      const width = kind === 'char' ? layout.width / 11 : (layout.width - measured.char) / 10;
+      const whole = layout.width / size;
+      const width = kind === 'char' ? whole / 11 : (whole - measured.char) / 10;
       if (measured[kind] === width) return;
       measured[kind] = width;
       if (kind === 'wide') watchers.forEach((watcher) => watcher());
@@ -97,7 +115,7 @@ export const longestOf = (lines: Token[][]) =>
     0,
   );
 
-export const numberWidthOf = (count: number) => Math.max(37, String(count).length * 7 + 15);
+export const numberWidthOf = (count: number) => scaled(Math.max(37, String(count).length * 7 + 15));
 
 type LineProps = {
   label: string;
@@ -118,10 +136,12 @@ export const CodeLine = memo(function CodeLine({
   labelColor = colors.lineNumber,
   marked,
 }: LineProps) {
+  const size = useTextSize('code');
   const wide = useWide();
+  const height = lineHeight();
 
   return (
-    <View style={[styles.line, { backgroundColor: background }]}>
+    <View style={[styles.line, { height, backgroundColor: background }]}>
       {marked && (
         <View
           style={[
@@ -132,13 +152,13 @@ export const CodeLine = memo(function CodeLine({
         />
       )}
       <Text
-        style={[styles.code, { left: numberWidth + 7 }]}
+        style={[styles.code, { left: numberWidth + 7, fontSize: size, lineHeight: height }]}
         numberOfLines={1}
         allowFontScaling={false}
       >
         {tokens.map((token, index) => (
           <Text key={index} style={{ color: token.color, fontWeight: token.bold ? '700' : '400' }}>
-            <KoreanRuns text={token.text} size={14} bold={token.bold} cell={wide} />
+            <KoreanRuns text={token.text} size={size} bold={token.bold} cell={wide} />
           </Text>
         ))}
       </Text>
@@ -149,7 +169,13 @@ export const CodeLine = memo(function CodeLine({
         ]}
       >
         <View style={styles.numberField}>
-          <Text style={[styles.numberText, { color: labelColor }]} allowFontScaling={false}>
+          <Text
+            style={[
+              styles.numberText,
+              { color: labelColor, fontSize: scaled(11), lineHeight: height },
+            ]}
+            allowFontScaling={false}
+          >
             {label}
           </Text>
         </View>
@@ -203,20 +229,64 @@ export function CodeList<T>({
   const pin = useRef(
     scrollX.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolateLeft: 'clamp' }),
   ).current;
-  const contentWidth = Math.max(width, Math.min(numberWidth + 7 + longest * 8.5 + 16, MAX_WIDTH));
+  const contentWidth = Math.max(width, numberWidth + 7 + widthFor(Math.min(longest, MAX_COLUMNS)) + 16);
   const uniform = firstLine !== undefined;
 
+  const size = useTextSize('code');
+  const line = lineHeight();
+  const frame = useRef<ViewInstance>(null);
+  const rows = useRef<FlatList<T>>(null);
+  const columns = useRef<ScrollViewInstance>(null);
+  useImperativeHandle(listRef, () => rows.current!, []);
+  useImperativeHandle(scrollRef, () => columns.current!, []);
+  const at = useRef({ top: (firstLine ?? 0) * line, left: 0 });
+
+  // 글자 크기가 바뀌어도 두 손가락 사이에 있던 코드를 그 자리에 둔다
+  const held = useRef<{ x: number; y: number; row: number; column: number; extra: number } | null>(
+    null,
+  );
+  const { pinching, handlers } = usePinch('code', (pageX, pageY) => {
+    frame.current?.measure((_x, _y, _width, _height, left, top) => {
+      const x = pageX - left;
+      const y = pageY - top;
+      const inList = at.current.top + y;
+      const below = panel !== undefined && inList > (panel.after + 1) * line + panel.height;
+      const extra = below ? panel.height : 0;
+      held.current = {
+        x,
+        y,
+        extra,
+        row: (inList - extra) / line,
+        column: (at.current.left + x - numberWidth - 7) / size,
+      };
+    });
+  });
+  useLayoutEffect(() => {
+    if (!held.current) return;
+    const { x, y, row, column, extra } = held.current;
+    const offset = Math.max(row * line + extra - y, 0);
+    rows.current?.scrollToOffset({ offset, animated: false });
+    columns.current?.scrollTo({
+      x: Math.max(column * size + numberWidth + 7 - x, 0),
+      animated: false,
+    });
+  }, [size]);
+  useLayoutEffect(() => {
+    if (!pinching) held.current = null;
+  }, [pinching]);
+  const still = locked || pinching;
+
   return (
-    <>
+    <View ref={frame} style={styles.frame} collapsable={false} {...handlers}>
       <View style={styles.rulers} pointerEvents="none">
-        <Ruler char="0" kind="char" />
-        <Ruler char={TAB} kind="tab" />
-        <Ruler char="가" kind="wide" />
+        <Ruler char="0" kind="char" size={size} />
+        <Ruler char={TAB} kind="tab" size={size} />
+        <Ruler char="가" kind="wide" size={size} />
       </View>
       <Animated.ScrollView
-        ref={scrollRef as never}
+        ref={columns as never}
         horizontal
-        scrollEnabled={!locked}
+        scrollEnabled={!still}
         style={styles.scroll}
         directionalLockEnabled
         showsHorizontalScrollIndicator={false}
@@ -224,23 +294,25 @@ export function CodeList<T>({
         scrollEventThrottle={16}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], {
           useNativeDriver: true,
-          listener: (event: NativeSyntheticEvent<NativeScrollEvent>) =>
-            onLeft?.(event.nativeEvent.contentOffset.x),
+          listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+            at.current.left = event.nativeEvent.contentOffset.x;
+            onLeft?.(at.current.left);
+          },
         })}
       >
         <FlatList
-          ref={listRef}
+          ref={rows}
           style={{ width: contentWidth }}
           contentContainerStyle={{ paddingBottom }}
-          scrollEnabled={!locked}
+          scrollEnabled={!still}
           data={data}
-          extraData={[extraData, panel]}
+          extraData={[extraData, panel, size]}
           keyExtractor={(_, index) => String(index)}
           getItemLayout={
             uniform
               ? (_, index) => ({
-                  length: LINE + (index === panel?.after ? panel.height : 0),
-                  offset: LINE * index + (panel && index > panel.after ? panel.height : 0),
+                  length: line + (index === panel?.after ? panel.height : 0),
+                  offset: line * index + (panel && index > panel.after ? panel.height : 0),
                   index,
                 })
               : undefined
@@ -255,11 +327,14 @@ export function CodeList<T>({
           ListHeaderComponentStyle={
             header && [
               styles.header,
-              { height: data.length * LINE, marginBottom: -data.length * LINE },
+              { height: data.length * line, marginBottom: -data.length * line },
             ]
           }
           scrollEventThrottle={16}
-          onScroll={(event) => onTop?.(event.nativeEvent.contentOffset.y)}
+          onScroll={(event) => {
+            at.current.top = event.nativeEvent.contentOffset.y;
+            onTop?.(at.current.top);
+          }}
           onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)}
           renderItem={({ item, index }) =>
             index === panel?.after ? (
@@ -277,28 +352,27 @@ export function CodeList<T>({
           }
         />
       </Animated.ScrollView>
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1, marginTop: 16 },
+  frame: { flex: 1, marginTop: 16 },
+  scroll: { flex: 1 },
   header: { zIndex: 1, pointerEvents: 'box-none' },
   rulers: { position: 'absolute', alignItems: 'flex-start', opacity: 0 },
-  ruler: { fontFamily: codeFont, fontSize: 14, lineHeight: LINE },
+  ruler: { fontFamily: codeFont },
   marked: { position: 'absolute', top: 0, bottom: 0, backgroundColor: colors.activeLine },
-  line: { height: LINE, borderBottomWidth: 1, borderBottomColor: colors.codeLine },
+  line: { borderBottomWidth: 1, borderBottomColor: colors.codeLine },
   code: {
     position: 'absolute',
     top: 0,
     right: 0,
     fontFamily: codeFont,
-    fontSize: 14,
-    lineHeight: LINE,
     includeFontPadding: false,
     color: colors.text,
   },
   number: { position: 'absolute', top: 0, bottom: 0, left: 0 },
   numberField: { flex: 1, paddingRight: 7, backgroundColor: colors.lineNumberField },
-  numberText: { fontFamily: codeFont, fontSize: 11, lineHeight: LINE, textAlign: 'right' },
+  numberText: { fontFamily: codeFont, textAlign: 'right' },
 });

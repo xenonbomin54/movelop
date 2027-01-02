@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react';
 import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
-import { CodeLine, CodeList, longestOf, numberWidthOf } from '../components/CodeList';
+import { CodeLine, CodeList, lineHeight, longestOf, numberWidthOf } from '../components/CodeList';
 import { Text } from '../components/Text';
 import { WorkHeader } from '../components/WorkHeader';
 import type { Clash } from '../commit';
 import { isConflict, type Side } from '../diff';
 import { fileName } from '../files';
 import { highlight, type Token } from '../highlight';
+import { useTextSize } from '../textSize';
 import { colors, gutter } from '../theme';
 import { useBack } from './useBack';
 
@@ -93,6 +94,7 @@ export function ConflictScreen({
       total: clashes.reduce((sum, clash) => sum + clash.regions.filter(isConflict).length, 0),
     };
   }, [clashes]);
+  useTextSize('code'); // 크기가 바뀌면 줄 번호 칸을 다시 계산한다
   const numberWidth = numberWidthOf(9999);
   const ready = Object.keys(sides).length === total;
 
@@ -117,7 +119,7 @@ export function ConflictScreen({
         numberWidth={numberWidth}
         paddingBottom={24}
         renderItem={(row, _index, pin) => {
-          if (row.kind === 'gap') return <View style={styles.gap} />;
+          if (row.kind === 'gap') return <View style={{ height: lineHeight() }} />;
           if (row.kind === 'line') {
             return (
               <CodeLine
@@ -186,7 +188,6 @@ export function ConflictScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFFFF' },
-  gap: { height: 24 },
   file: { height: 52, paddingHorizontal: 16, justifyContent: 'center' },
   choice: {
     height: 52,

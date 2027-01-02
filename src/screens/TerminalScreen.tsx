@@ -20,6 +20,7 @@ import { TerminalIcon } from '../components/Icons';
 import { KoreanRuns } from '../components/KoreanRuns';
 import { type Special, TerminalKeys } from '../components/TerminalKeys';
 import { Text } from '../components/Text';
+import { usePinch } from '../components/usePinch';
 import { WorkHeader } from '../components/WorkHeader';
 import { hoursLeft } from '../codespaces';
 import type { Project } from '../projects';
@@ -27,13 +28,15 @@ import type { Line } from '../terminal/display';
 import type { Files, Placed } from '../terminal/place';
 import { Field, type Mods, withMods } from '../terminal/typing';
 import { useTerminal } from '../terminal/useTerminal';
+import { DEFAULT_SIZE, textSize, useTextSize } from '../textSize';
 import { codeFont, colors, gutter } from '../theme';
 import { useBack } from './useBack';
 
-const LINE = 20;
 const SIDE = 16;
-const KOREAN = 15; // 한글은 두 칸을 차지해서 영어(13)와 같은 크기면 사이가 벌어진다
-const SAMPLE = 'M'.repeat(40);
+const SAMPLE = 'M'.repeat(20);
+const scaled = (value: number) => (value * textSize('terminal')) / DEFAULT_SIZE.terminal;
+const lineHeight = () => Math.round(scaled(20));
+const koreanSize = () => scaled(15); // 한글은 두 칸을 차지해서 영어(13)와 같은 크기면 사이가 벌어진다
 const NO_MODS: Mods = { ctrl: false, alt: false };
 
 type Props = {
@@ -92,7 +95,11 @@ export function TerminalScreen({ token, project, name, files, onBack, onGone, on
   const bottom = useRef(true); // 맨 아래를 보고 있으면 새 출력을 따라간다
   const [focused, setFocused] = useState(false);
   const [mods, setMods] = useState(NO_MODS);
-  const [letter, setLetter] = useState(0); // 글자 하나의 너비
+  const size = useTextSize('terminal');
+  const { pinching, handlers } = usePinch('terminal');
+  const line = lineHeight();
+  const [letterWidth, setLetterWidth] = useState(0); // 크기가 1일 때 글자 하나의 너비
+  const letter = letterWidth * size;
   const [height, setHeight] = useState(0);
   const [stopping, setStopping] = useState(false);
 
@@ -103,7 +110,7 @@ export function TerminalScreen({ token, project, name, files, onBack, onGone, on
   useEffect(() => {
     let active = true;
     hoursLeft(token)
-      .then((next) => active && setHours(next))
+      .then((next) => active && setHours(next?.left ?? null))
       .catch(() => {});
     return () => {
       active = false;
@@ -111,12 +118,12 @@ export function TerminalScreen({ token, project, name, files, onBack, onGone, on
   }, [token, phase]);
 
   useEffect(() => {
-    if (!letter || !height) return;
+    if (!letter || !height || pinching) return;
     const timer = setTimeout(() => {
-      resize(Math.floor(height / LINE), Math.floor((width - SIDE * 2) / letter));
+      resize(Math.floor(height / line), Math.floor((width - SIDE * 2) / letter));
     }, 80); // 키보드가 움직이는 동안에는 기다린다
     return () => clearTimeout(timer);
-  }, [letter, height, width, resize]);
+  }, [letter, line, height, width, pinching, resize]);
 
   useEffect(() => {
     if (phase === 'on') input.current?.focus();
@@ -196,10 +203,10 @@ export function TerminalScreen({ token, project, name, files, onBack, onGone, on
       </WorkHeader>
       {/* 글자 하나의 너비를 잰다 */}
       <NativeText
-        style={[styles.code, styles.sample]}
+        style={[styles.code, { fontSize: size, lineHeight: line }, styles.sample]}
         allowFontScaling={false}
         accessible={false}
-        onLayout={({ nativeEvent }) => setLetter(nativeEvent.layout.width / SAMPLE.length)}
+        onLayout={({ nativeEvent }) => setLetterWidth(nativeEvent.layout.width / SAMPLE.length / size)}
       >
         {SAMPLE}
       </NativeText>
@@ -208,12 +215,15 @@ export function TerminalScreen({ token, project, name, files, onBack, onGone, on
           <View
             style={[styles.output, !focused && { marginBottom: insets.bottom }]}
             onLayout={({ nativeEvent }) => setHeight(nativeEvent.layout.height)}
+            {...handlers}
           >
             <FlatList
               ref={list}
               data={lines}
+              extraData={size}
+              scrollEnabled={!pinching}
               keyExtractor={(_, index) => String(index)}
-              getItemLayout={(_, index) => ({ length: LINE, offset: LINE * index, index })}
+              getItemLayout={(_, index) => ({ length: line, offset: line * index, index })}
               renderItem={({ item }) => (
                 <Pressable accessible={false} onPress={() => input.current?.focus()}>
                   <Row line={item} focused={focused} letter={letter} />
@@ -226,7 +236,7 @@ export function TerminalScreen({ token, project, name, files, onBack, onGone, on
                 bottom.current = false;
               }}
               onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
-                if (contentOffset.y + layoutMeasurement.height > contentSize.height - LINE) {
+                if (contentOffset.y + layoutMeasurement.height > contentSize.height - line) {
                   bottom.current = true;
                 }
               }}
@@ -237,10 +247,10 @@ export function TerminalScreen({ token, project, name, files, onBack, onGone, on
                 if (bottom.current) list.current?.scrollToEnd({ animated: false });
               }}
             />
-            {lines.length * LINE < height && (
+            {lines.length * line < height && (
               <Pressable
                 accessibilityLabel="키보드 열기"
-                style={[styles.rest, { top: lines.length * LINE }]}
+                style={[styles.rest, { top: lines.length * line }]}
                 onPress={() => input.current?.focus()}
               />
             )}
@@ -306,8 +316,16 @@ export function TerminalScreen({ token, project, name, files, onBack, onGone, on
 type RowProps = { line: Line; focused: boolean; letter: number };
 
 const Row = memo(function Row({ line, focused, letter }: RowProps) {
+  const fontSize = useTextSize('terminal');
+  const height = lineHeight();
+
   return (
-    <NativeText style={styles.code} allowFontScaling={false} numberOfLines={1} ellipsizeMode="clip">
+    <NativeText
+      style={[styles.code, { height, fontSize, lineHeight: height }]}
+      allowFontScaling={false}
+      numberOfLines={1}
+      ellipsizeMode="clip"
+    >
       {line.spans.map((span, index) => (
         <NativeText
           key={index}
@@ -319,7 +337,7 @@ const Row = memo(function Row({ line, focused, letter }: RowProps) {
             span.cursor && focused ? styles.cursor : null,
           ]}
         >
-          <KoreanRuns text={span.text} size={KOREAN} bold={span.bold} cell={letter * 2} />
+          <KoreanRuns text={span.text} size={koreanSize()} bold={span.bold} cell={letter * 2} />
         </NativeText>
       ))}
     </NativeText>
@@ -332,11 +350,8 @@ const styles = StyleSheet.create({
   output: { flex: 1, marginTop: 16 },
   rest: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   code: {
-    height: LINE,
     paddingHorizontal: SIDE,
     fontFamily: codeFont,
-    fontSize: 13,
-    lineHeight: LINE,
     includeFontPadding: false,
     color: colors.text,
   },
@@ -350,7 +365,7 @@ const styles = StyleSheet.create({
     left: SIDE,
     bottom: 0,
     width: 100,
-    height: LINE,
+    height: 20,
     padding: 0,
     fontSize: 13,
     color: 'rgba(255, 255, 255, 0)',
